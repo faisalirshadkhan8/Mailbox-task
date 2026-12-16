@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mailbox-postgres
+    environment:
+      POSTGRES_USER: mailbox
+      POSTGRES_PASSWORD: mailbox
+      POSTGRES_DB: mailbox
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP check: a socket check reports healthy during first-run init, before Postgres accepts connections.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U mailbox -d mailbox"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
