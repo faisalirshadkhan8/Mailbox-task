@@ -50,6 +50,7 @@ npm run dev                   # http://localhost:3000
 | `npm run db:setup` | Start Postgres, apply migrations, seed. Safe to re-run. |
 | `npm run db:reset` | Drop everything, re-migrate, re-seed |
 | `npm run db:seed` | Re-run the seed (idempotent) |
+| `npm run worker` | Start the provisioning worker (a separate process; run it next to `npm run dev`) |
 | `npm test` | Unit + integration tests (Docker must be running) |
 | `npm run test:unit` | Unit tests only, no database needed |
 | `npm run test:int` | Integration tests against the real Postgres (`mailbox_test` database) |
@@ -78,13 +79,31 @@ The build follows the phases in [docs/PLAN.md](docs/PLAN.md#10-phases-and-commit
 | 1. Database: Docker Postgres, Prisma schema and migration, seed | Done |
 | 2. Domain: state machine, AppError, outcome rules (75 unit tests) | Done |
 | 3. Idempotent order creation: `POST /api/orders`, integration test incl. 5 concurrent requests | Done |
-| 4. Provider abstraction + worker | Next |
-| 5. Auth (signed session cookie) | Planned |
+| 4. Provider abstraction + worker: SKIP LOCKED claim, lease, fencing token, reaper | Done |
+| 5. Auth (signed session cookie) | Next |
 | 6. Admin screens | Planned |
 | 7. Customer screens | Planned |
 | 8. Docs + demo video | Planned |
 
-Not built yet: the worker command and the app screens. This README gets their instructions as each one lands.
+Not built yet: login and the app screens. This README gets their instructions as each one lands.
+
+### Run the worker
+
+```bash
+npm run worker
+```
+
+- **What it does.** Every second it fails any order whose lease has expired, then claims the oldest `PENDING` order and provisions its mailboxes one at a time. You can run several workers at once; they never claim the same order.
+- **Ctrl+C** stops it after the current mailbox. The order it was working on stays `PROVISIONING` until its lease expires; the next worker then marks it `FAILED`, and an admin can retry it.
+- **Settings** (in `.env`, read at start):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PROVIDER_DELAY_MS` | `2000` | Mock delay per mailbox (jittered ±50%, capped at 4 s) |
+| `PROVIDER_FAILURE_RATE` | `0.2` | Chance each mailbox fails: `0` = always succeed, `1` = always fail |
+| `WORKER_LEASE_SECONDS` | `300` | How long a claim lasts before the order counts as abandoned |
+
+- **For a predictable demo**, start the worker with the failure rate set for the outcome you want, e.g. `PROVIDER_FAILURE_RATE=0 npm run worker` for a success, `PROVIDER_FAILURE_RATE=1 npm run worker` for a failure. (PowerShell: `$env:PROVIDER_FAILURE_RATE=0; npm run worker`.)
 
 ### Try the API (until the screens exist)
 
@@ -123,5 +142,7 @@ Errors always look like `{"error":{"code","message","details"?}}`.
 - **Idempotency keys never expire.**
 - **A fixed 5-minute worker lease.** A crashed worker's order stays `PROVISIONING` for up to 5 minutes before it is marked `FAILED` and can be retried.
 - **The mock providers only deduplicate mailboxes within one worker process.**
+- **Stopping a worker leaves its current order `PROVISIONING` until the lease expires**, rather than handing it back straight away.
+- **A provider call that times out is not cancelled**; the worker stops waiting and records the mailbox as failed. A real provider would need the idempotency key (the mailbox id, which is already sent) to make a retry safe.
 
 The final list is completed in phase 8.

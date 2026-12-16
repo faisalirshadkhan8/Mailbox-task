@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Next.js App Router, strict TypeScript, PostgreSQL via docker-compose, Prisma, zod, Vitest, and Tailwind CSS 4.
 
-The project was just scaffolded with `create-next-app`. Next.js, React, TypeScript, Tailwind, ESLint, Vitest, Postgres (Docker) and Prisma are set up. zod is not installed yet; it comes in phase 3.
+zod is pinned to 4.6.7 (use `z.flattenError` and `{ error: "..." }` params; zod 3 APIs differ). Build progress by phase is tracked in the README and `docs/PLAN.md`.
 
 ## Architecture
 
@@ -20,6 +20,9 @@ All code lives under `src/` (import alias `@/*` → `./src/*`). Dependencies flo
 - `services/`: business logic.
 - `repositories/`: data access, and nothing but Prisma.
 - `domain/`: pure logic with no I/O, such as the order state machine.
+- `providers/`: the `MailboxProvider` strategy, the Google/Microsoft mocks and the registry. Only services use them.
+- `lib/`: cross-cutting helpers with no business rules (HTTP error mapping, env parsing, timeout).
+- `worker/`: the worker process entrypoint. It calls `provisioningService` only, never repositories.
 
 ## Rules
 
@@ -40,6 +43,7 @@ Fill these in as they're created.
 - `npm run build`: production build, which also type-checks
 - `npm run start`: serve the production build
 - `npm run lint`: ESLint over the whole project (flat config); pass a path to lint one file, e.g. `npm run lint -- src/app/page.tsx`
+- `npm run worker`: the provisioning worker (`tsx src/worker/index.ts`), a separate long-running process. Settings come from `.env` (`PROVIDER_DELAY_MS`, `PROVIDER_FAILURE_RATE`, `WORKER_LEASE_SECONDS`).
 - `npm run typecheck`: `next typegen && tsc --noEmit`. Typegen comes first because route types such as `PageProps` and `LayoutProps` are generated into `.next/types`; without that step `tsc` fails on a fresh clone.
 - `npm test`: unit + integration tests (`vitest run`). **Needs Docker Postgres running** (`npm run db:up`). `npm run test:watch` runs it in watch mode.
   - `npm run test:unit`: unit tests only, no database.
@@ -68,7 +72,7 @@ Fill these in as they're created.
 
 Next.js 16 differs from older versions you may know (see the AGENTS.md rules above). Before using a Next.js API, check the bundled docs in `node_modules/next/dist/docs/` (`index.md`, `llms.txt`, and the `app/` and `architecture/` folders). Settings in this project that change behaviour:
 
-- `next.config.ts` enables `cacheComponents` and `partialPrefetching`. With Cache Components, components that read dynamic data must be wrapped in `<Suspense>` or opt into caching with `"use cache"`. Read the docs before fetching data in a page.
+- `cacheComponents` and `partialPrefetching` are **off** (decided in the plan review), so pages render dynamically per request the classic way. Don't turn them on without asking.
 - Tailwind runs through a Turbopack loader rule for `*.css` (`@tailwindcss/turbopack`). There is no PostCSS config. Theme tokens are declared with `@theme inline` in `src/app/globals.css`.
 - Route props use the global generated types, e.g. `LayoutProps<"/">` in `layout.tsx`. Use `PageProps<"/route">` and `LayoutProps<"/route">` instead of hand-written prop types.
 - ESLint 10 runs with `eslint-config-next` (core-web-vitals and typescript). npm prints `ERESOLVE` peer warnings for its ESLint plugins, which only declare support up to ESLint 9. These warnings are expected.
@@ -80,3 +84,7 @@ Next.js 16 differs from older versions you may know (see the AGENTS.md rules abo
 ## Environment notes (Windows)
 
 This machine's connection to the npm registry is unreliable. If `npm install` hangs or fails with `ECONNRESET`, set `$env:NODE_OPTIONS="--dns-result-order=ipv4first"` first. If an interrupted install leaves a truncated native binary, the dev server fails with "Failed to load SWC binary" or "not a valid Win32 application". To fix that, delete `node_modules/@next/swc-win32-x64-msvc` and run `npm install` again; the file should be about 115 MB.
+
+- **Vitest from Git Bash:** `cd /e/mailbox/...` then `npx vitest` fails every file with "Cannot read properties of undefined (reading 'config')". Use `cd E:/mailbox/...` (or PowerShell, or `npm test`); the code is fine.
+- **PowerShell 5.1 `Set-Content -Encoding utf8` writes a BOM.** Write files with the editor tools, Node or Bash instead.
+- **tsx runs this package as CommonJS** (no `"type": "module"`), so scripts it runs cannot use top-level `await`; wrap them in an async function.
