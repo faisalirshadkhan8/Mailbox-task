@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import type { MailboxStatus, OrderStatus, Provider } from "../src/generated/prisma/enums";
+import { mailboxAddresses } from "../src/domain/mailboxAddresses";
+import { deriveOutcome, failureSummary } from "../src/domain/orderOutcome";
 import { requestHash } from "../src/domain/orderRequest";
 import { hashPassword } from "../src/lib/password";
 
@@ -48,8 +50,9 @@ async function seedOrder(o: SeedOrder, customerId: string): Promise<void> {
   const id = randomUUID();
   const created = new Date(Date.now() - o.minutesAgo * 60_000);
   const at = (seconds: number) => new Date(created.getTime() + seconds * 1000);
-  const failed = o.mailboxes.filter((s) => s === "FAILED").length;
-  const outcome: OrderStatus = failed > 0 ? "FAILED" : "ACTIVE";
+  const outcome: OrderStatus = deriveOutcome(o.mailboxes);
+  const reason = outcome === "FAILED" ? failureSummary(o.mailboxes) : null;
+  const addresses = mailboxAddresses(id, o.domain, o.mailboxes.length);
   const request = { domain: o.domain, provider: o.provider, mailboxCount: o.mailboxes.length };
 
   await prisma.order.upsert({
@@ -65,11 +68,11 @@ async function seedOrder(o: SeedOrder, customerId: string): Promise<void> {
       idempotencyKey: o.key,
       requestHash: requestHash(request),
       attempts: 1,
-      lastError: outcome === "FAILED" ? `${failed}/${o.mailboxes.length} mailboxes failed` : null,
+      lastError: reason,
       createdAt: created,
       mailboxes: {
         create: o.mailboxes.map((status, i) => ({
-          address: `mbx-${String(i + 1).padStart(2, "0")}-${id.slice(0, 8)}@${o.domain}`,
+          address: addresses[i],
           status,
           providerRef: status === "ACTIVE" ? `${o.provider.toLowerCase()}-seed-${id.slice(0, 8)}-${i + 1}` : null,
           error: status === "FAILED" ? MOCK_ERROR : null,
@@ -84,7 +87,7 @@ async function seedOrder(o: SeedOrder, customerId: string): Promise<void> {
             toStatus: outcome,
             actorType: "SYSTEM",
             actorId: "seed-worker",
-            reason: outcome === "FAILED" ? `${failed}/${o.mailboxes.length} mailboxes failed` : null,
+            reason,
             createdAt: at(2 + o.mailboxes.length * 2),
           },
         ],
