@@ -9,9 +9,18 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "postinstall": "prisma generate",
+    "db:up": "docker compose up -d --wait",
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:seed": "prisma db seed",
+    "db:setup": "npm run db:up && npm run db:migrate && npm run db:seed",
+    "db:reset": "prisma migrate reset --force && prisma db seed"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "next": "16.5.2",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -21,9 +30,12 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "dotenv": "18.0.10",
     "eslint": "^10",
     "eslint-config-next": "16.5.2",
+    "prisma": "7.10.1",
     "tailwindcss": "4.3.3",
+    "tsx": "4.23.16",
     "typescript": "^5",
     "vitest": "^5.1.2"
   }
