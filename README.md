@@ -80,12 +80,16 @@ The build follows the phases in [docs/PLAN.md](docs/PLAN.md#10-phases-and-commit
 | 2. Domain: state machine, AppError, outcome rules (75 unit tests) | Done |
 | 3. Idempotent order creation: `POST /api/orders`, integration test incl. 5 concurrent requests | Done |
 | 4. Provider abstraction + worker: SKIP LOCKED claim, lease, fencing token, reaper | Done |
-| 5. Auth (signed session cookie) | Next |
-| 6. Admin screens | Planned |
+| 5. Auth: login/logout, signed session cookie, proxy redirect, role guards | Done |
+| 6. Admin screens | Next |
 | 7. Customer screens | Planned |
 | 8. Docs + demo video | Planned |
 
-Not built yet: login and the app screens. This README gets their instructions as each one lands.
+Not built yet: the order screens. This README gets their instructions as each one lands.
+
+### Sign in
+
+Open http://localhost:3000. You are sent to `/login`; sign in with one of the seeded logins above. Until the order screens land, the home page shows who you are signed in as, with a **Sign out** button.
 
 ### Run the worker
 
@@ -107,10 +111,14 @@ npm run worker
 
 ### Try the API (until the screens exist)
 
-Requests run as the seeded customer Alice until login lands in phase 5.
+Sign in first and keep the session cookie in a file:
 
 ```bash
-curl -i -X POST http://localhost:3000/api/orders \
+curl -c cookies.txt -X POST http://localhost:3000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"alice@example.com","password":"customer123"}'
+
+curl -i -b cookies.txt -X POST http://localhost:3000/api/orders \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: my-first-order-01" \
   -d '{"domain":"example.com","provider":"google","mailboxCount":3}'
@@ -120,6 +128,7 @@ What to expect:
 - **First request:** `201 Created`.
 - **The same request again:** `200 OK` with `Idempotent-Replay: true`, and the same order.
 - **The same key with a different body:** `409` with `IDEMPOTENCY_KEY_REUSED`.
+- **No cookie:** `401`. **Signed in as the admin:** `403` (admins don't create orders).
 
 Errors always look like `{"error":{"code","message","details"?}}`.
 
@@ -140,6 +149,7 @@ Errors always look like `{"error":{"code","message","details"?}}`.
 ## Known limitations (so far)
 
 - **Idempotency keys never expire.**
+- **No rate limiting or lockout on login.** Sessions last 8 hours and are not refreshed. Signing out clears the cookie in that browser, but a copied token stays valid until it expires, unless the user is deleted.
 - **A fixed 5-minute worker lease.** A crashed worker's order stays `PROVISIONING` for up to 5 minutes before it is marked `FAILED` and can be retried.
 - **The mock providers only deduplicate mailboxes within one worker process.**
 - **Stopping a worker leaves its current order `PROVISIONING` until the lease expires**, rather than handing it back straight away.

@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Next.js App Router, strict TypeScript, PostgreSQL via docker-compose, Prisma, zod, Vitest, and Tailwind CSS 4.
 
-zod is pinned to 4.6.7 (use `z.flattenError` and `{ error: "..." }` params; zod 3 APIs differ). Build progress by phase is tracked in the README and `docs/PLAN.md`.
+jose is pinned to 6.3.1 (HS256 session JWT). zod is pinned to 4.6.7 (use `z.flattenError` and `{ error: "..." }` params; zod 3 APIs differ). Build progress by phase is tracked in the README and `docs/PLAN.md`.
 
 ## Architecture
 
@@ -23,6 +23,9 @@ All code lives under `src/` (import alias `@/*` → `./src/*`). Dependencies flo
 - `providers/`: the `MailboxProvider` strategy, the Google/Microsoft mocks and the registry. Only services use them.
 - `lib/`: cross-cutting helpers with no business rules (HTTP error mapping, env parsing, timeout).
 - `worker/`: the worker process entrypoint. It calls `provisioningService` only, never repositories.
+- `components/`: React components. They get data through props and never call services.
+- `app/_lib/auth.ts`: the only code that reads or writes the session cookie (`next/headers`). Pages call `requirePageUser(role?)`, route handlers call `requireApiUser()`; both look the user up in the database, so the role always comes from the DB, not the token.
+- `proxy.ts`: an optimistic redirect to `/login` when the session cookie is missing or invalid. It never touches the database and is never the only check.
 
 ## Rules
 
