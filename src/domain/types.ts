@@ -39,3 +39,23 @@ export interface Mailbox {
   providerRef: string | null;
   error: string | null;
 }
+
+export interface AuditEntry {
+  id: string;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  actorType: ActorType;
+  actorId: string | null;
+  actorLabel: string | null;
+  reason: string | null;
+  createdAt: Date;
+}
+
+export interface OrderSummary extends Order {
+  customerEmail: string;
+}
+
+export interface OrderDetail extends OrderSummary {
+  mailboxes: Mailbox[];
+  auditLog: AuditEntry[];
+}
