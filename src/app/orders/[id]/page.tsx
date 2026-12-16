@@ -23,8 +23,8 @@ export default async function OrderDetailPage({ params }: PageProps<"/orders/[id
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-6 py-8">
-      <Link href={isAdmin ? "/admin/orders" : "/"} className="text-sm text-blue-700 hover:underline dark:text-blue-400">
-        ← {isAdmin ? "All orders" : "Back"}
+      <Link href={isAdmin ? "/admin/orders" : "/orders"} className="text-sm text-blue-700 hover:underline dark:text-blue-400">
+        ← {isAdmin ? "All orders" : "My orders"}
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -35,7 +35,8 @@ export default async function OrderDetailPage({ params }: PageProps<"/orders/[id
           <div className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
             <StatusBadge status={order.status} />
             <span>
-              {order.provider} · {activeCount}/{order.mailboxCount} mailboxes active · attempt {order.attempts}
+              {order.provider} · {activeCount}/{order.mailboxCount} mailboxes active ·{" "}
+              {order.attempts === 0 ? "not started yet" : `attempt ${order.attempts}`}
             </span>
           </div>
         </div>
@@ -44,6 +45,12 @@ export default async function OrderDetailPage({ params }: PageProps<"/orders/[id
           <RefreshButton />
         </div>
       </div>
+
+      {(order.status === "PENDING" || order.status === "PROVISIONING") && (
+        <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+          Mailboxes are being set up in the background. Press Refresh to see the latest status.
+        </p>
+      )}
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
         <div>

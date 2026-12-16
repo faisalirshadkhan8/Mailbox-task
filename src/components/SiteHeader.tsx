@@ -15,6 +15,16 @@ export function SiteHeader({ user }: { user: { email: string; role: Role } | nul
               All orders
             </Link>
           )}
+          {user?.role === "CUSTOMER" && (
+            <>
+              <Link href="/orders" className="text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">
+                My orders
+              </Link>
+              <Link href="/orders/new" className="text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">
+                New order
+              </Link>
+            </>
+          )}
         </nav>
         {user && (
           <div className="flex items-center gap-3 text-sm">
