@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Next.js App Router, strict TypeScript, PostgreSQL via docker-compose, Prisma, zod, Vitest, and Tailwind CSS 4.
 
-jose is pinned to 6.3.1 (HS256 session JWT). zod is pinned to 4.6.7 (use `z.flattenError` and `{ error: "..." }` params; zod 3 APIs differ). Build progress by phase is tracked in the README and `docs/PLAN.md`.
+jose is pinned to 6.3.1 (HS256 session JWT). tldts is pinned to 7.6.9 (top-level domain check for order domains). zod is pinned to 4.6.7 (use `z.flattenError` and `{ error: "..." }` params; zod 3 APIs differ). Build progress by phase is tracked in the README and `docs/PLAN.md`.
 
 ## Architecture
 
