@@ -23,7 +23,8 @@ All code lives under `src/` (import alias `@/*` → `./src/*`). Dependencies flo
 - `providers/`: the `MailboxProvider` strategy, the Google/Microsoft mocks and the registry. Only services use them.
 - `lib/`: cross-cutting helpers with no business rules (HTTP error mapping, env parsing, timeout).
 - `worker/`: the worker process entrypoint. It calls `provisioningService` only, never repositories.
-- `components/`: React components. They get data through props and never call services.
+- `components/`: React components. They get data through props and never call services. Client components (`"use client"`) call the JSON API with `fetch` and then `router.refresh()`.
+- Access rules live in `domain/policies.ts` and are enforced in services. A customer asking for someone else's order gets `NOT_FOUND`, not `FORBIDDEN`.
 - `app/_lib/auth.ts`: the only code that reads or writes the session cookie (`next/headers`). Pages call `requirePageUser(role?)`, route handlers call `requireApiUser()`; both look the user up in the database, so the role always comes from the DB, not the token.
 - `proxy.ts`: an optimistic redirect to `/login` when the session cookie is missing or invalid. It never touches the database and is never the only check.
 

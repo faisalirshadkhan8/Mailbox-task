@@ -81,15 +81,26 @@ The build follows the phases in [docs/PLAN.md](docs/PLAN.md#10-phases-and-commit
 | 3. Idempotent order creation: `POST /api/orders`, integration test incl. 5 concurrent requests | Done |
 | 4. Provider abstraction + worker: SKIP LOCKED claim, lease, fencing token, reaper | Done |
 | 5. Auth: login/logout, signed session cookie, proxy redirect, role guards | Done |
-| 6. Admin screens | Next |
-| 7. Customer screens | Planned |
+| 6. Admin screens: order list with filters and pagination, order detail with mailboxes and audit log, retry | Done |
+| 7. Customer screens | Next |
 | 8. Docs + demo video | Planned |
 
-Not built yet: the order screens. This README gets their instructions as each one lands.
+Not built yet: the customer screens (my orders, create form). This README gets their instructions as each one lands.
 
 ### Sign in
 
-Open http://localhost:3000. You are sent to `/login`; sign in with one of the seeded logins above. Until the order screens land, the home page shows who you are signed in as, with a **Sign out** button.
+Open http://localhost:3000. You are sent to `/login`; sign in with one of the seeded logins above.
+
+### Admin screens
+
+Sign in as `admin@example.com` / `admin123`. You land on **All orders** (`/admin/orders`):
+
+- **Filter** by status and provider, and page through results 20 at a time. Filters are in the URL, so a filtered view can be bookmarked.
+- **Click an order id** to open its detail page (`/orders/<id>`): each mailbox's status, provider ref and error, plus the full audit log (who moved the order between which statuses, and why).
+- **Retry** appears on `FAILED` orders, in the list and on the detail page. It moves the order back to `PENDING` and resets only the failed mailboxes; the worker then provisions just those.
+- **Refresh** reloads the data; nothing polls automatically.
+
+Customers can open the detail page of their own orders only; anyone else's order shows as not found.
 
 ### Run the worker
 
@@ -149,6 +160,8 @@ Errors always look like `{"error":{"code","message","details"?}}`.
 ## Known limitations (so far)
 
 - **Idempotency keys never expire.**
+- **No auto-refresh.** Order status changes appear when you press Refresh.
+- **A retry clears each failed mailbox's error message.** The audit log keeps the order-level reason (for example "2/3 mailboxes failed") for every attempt.
 - **No rate limiting or lockout on login.** Sessions last 8 hours and are not refreshed. Signing out clears the cookie in that browser, but a copied token stays valid until it expires, unless the user is deleted.
 - **A fixed 5-minute worker lease.** A crashed worker's order stays `PROVISIONING` for up to 5 minutes before it is marked `FAILED` and can be retried.
 - **The mock providers only deduplicate mailboxes within one worker process.**
