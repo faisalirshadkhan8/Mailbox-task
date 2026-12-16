@@ -50,7 +50,9 @@ npm run dev                   # http://localhost:3000
 | `npm run db:setup` | Start Postgres, apply migrations, seed. Safe to re-run. |
 | `npm run db:reset` | Drop everything, re-migrate, re-seed |
 | `npm run db:seed` | Re-run the seed (idempotent) |
-| `npm test` | Unit tests |
+| `npm test` | Unit + integration tests (Docker must be running) |
+| `npm run test:unit` | Unit tests only, no database needed |
+| `npm run test:int` | Integration tests against the real Postgres (`mailbox_test` database) |
 | `npm run typecheck` | Generate Next.js route types, then `tsc --noEmit` |
 | `npm run lint` | ESLint |
 
@@ -75,14 +77,32 @@ The build follows the phases in [docs/PLAN.md](docs/PLAN.md#10-phases-and-commit
 | 0. Setup: scaffold, CLAUDE.md, plan, prompt-logging hook | Done |
 | 1. Database: Docker Postgres, Prisma schema and migration, seed | Done |
 | 2. Domain: state machine, AppError, outcome rules (75 unit tests) | Done |
-| 3. Idempotent order creation + integration test | Next |
-| 4. Provider abstraction + worker | Planned |
+| 3. Idempotent order creation: `POST /api/orders`, integration test incl. 5 concurrent requests | Done |
+| 4. Provider abstraction + worker | Next |
 | 5. Auth (signed session cookie) | Planned |
 | 6. Admin screens | Planned |
 | 7. Customer screens | Planned |
 | 8. Docs + demo video | Planned |
 
-Not built yet: the worker command, the app screens and the integration test. This README gets their instructions as each one lands.
+Not built yet: the worker command and the app screens. This README gets their instructions as each one lands.
+
+### Try the API (until the screens exist)
+
+Requests run as the seeded customer Alice until login lands in phase 5.
+
+```bash
+curl -i -X POST http://localhost:3000/api/orders \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: my-first-order-01" \
+  -d '{"domain":"example.com","provider":"google","mailboxCount":3}'
+```
+
+What to expect:
+- **First request:** `201 Created`.
+- **The same request again:** `200 OK` with `Idempotent-Replay: true`, and the same order.
+- **The same key with a different body:** `409` with `IDEMPOTENCY_KEY_REUSED`.
+
+Errors always look like `{"error":{"code","message","details"?}}`.
 
 ## How this was built with Claude Code
 

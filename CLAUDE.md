@@ -41,7 +41,9 @@ Fill these in as they're created.
 - `npm run start`: serve the production build
 - `npm run lint`: ESLint over the whole project (flat config); pass a path to lint one file, e.g. `npm run lint -- src/app/page.tsx`
 - `npm run typecheck`: `next typegen && tsc --noEmit`. Typegen comes first because route types such as `PageProps` and `LayoutProps` are generated into `.next/types`; without that step `tsc` fails on a fresh clone.
-- `npm test`: Vitest, a single run (`vitest run`). `npm run test:watch` runs it in watch mode.
+- `npm test`: unit + integration tests (`vitest run`). **Needs Docker Postgres running** (`npm run db:up`). `npm run test:watch` runs it in watch mode.
+  - `npm run test:unit`: unit tests only, no database.
+  - `npm run test:int`: integration tests only (`tests/integration/`), against `mailbox_test`. Global setup migrates it, and every test truncates it. Refuses any database whose name doesn't end in `_test`.
   - Single file: `npx vitest run src/domain/orderStateMachine.test.ts`
   - Single test by name: `npx vitest run -t "treats ACTIVE as terminal"`
   - Tests are `src/**/*.test.ts(x)`, colocated with the code they test, and run in the `node` environment. Config is in `vitest.config.mts`, which maps the `@/` alias.
