@@ -1,4 +1,4 @@
-﻿import { Prisma, type Order as OrderRow } from "@/generated/prisma/client";
+import { Prisma, type Order as OrderRow } from "@/generated/prisma/client";
 import type { ActorType, Order, ProviderName } from "@/domain/types";
 import { prisma } from "./db";
 

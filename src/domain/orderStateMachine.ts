@@ -1,4 +1,4 @@
-﻿import { AppError } from "./errors";
+import { AppError } from "./errors";
 import type { ActorType, OrderStatus } from "./types";
 
 export type FromStatus = OrderStatus | null;

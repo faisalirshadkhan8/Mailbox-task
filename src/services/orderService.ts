@@ -1,4 +1,4 @@
-﻿import { randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { AppError } from "@/domain/errors";
 import { mailboxAddresses } from "@/domain/mailboxAddresses";
 import { canonicalOrderRequest, requestHash, type OrderRequest } from "@/domain/orderRequest";
