@@ -25,3 +25,11 @@ export function readWorkerEnv(env: Record<string, string | undefined> = process.
     leaseSeconds: parsed.WORKER_LEASE_SECONDS,
   };
 }
+
+const sessionSecretSchema = z
+  .string({ error: "SESSION_SECRET is not set" })
+  .min(32, { error: "SESSION_SECRET must be at least 32 characters" });
+
+export function readSessionSecret(env: Record<string, string | undefined> = process.env): string {
+  return sessionSecretSchema.parse(env.SESSION_SECRET);
+}

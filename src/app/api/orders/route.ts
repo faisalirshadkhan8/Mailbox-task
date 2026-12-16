@@ -1,10 +1,10 @@
+import { requireApiUser } from "@/app/_lib/auth";
 import { handle, ok, readJson } from "@/lib/http";
 import { createOrderSchema, idempotencyHeaderSchema } from "@/schemas/order";
-import { resolveActor } from "@/services/authService";
 import { createOrder } from "@/services/orderService";
 
 export const POST = handle(async (req: Request) => {
-  const actor = await resolveActor();
+  const actor = await requireApiUser();
   const { "Idempotency-Key": key } = idempotencyHeaderSchema.parse({
     "Idempotency-Key": req.headers.get("idempotency-key") ?? undefined,
   });

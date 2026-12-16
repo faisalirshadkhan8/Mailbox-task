@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readWorkerEnv } from "./env";
+import { readSessionSecret, readWorkerEnv } from "./env";
 
 describe("readWorkerEnv", () => {
   it("uses defaults when variables are missing or blank", () => {
@@ -25,5 +25,15 @@ describe("readWorkerEnv", () => {
     { WORKER_LEASE_SECONDS: "0" },
   ])("rejects invalid config %o", (env) => {
     expect(() => readWorkerEnv(env)).toThrow();
+  });
+});
+
+describe("readSessionSecret", () => {
+  it("returns a secret of at least 32 characters", () => {
+    expect(readSessionSecret({ SESSION_SECRET: "x".repeat(32) })).toBe("x".repeat(32));
+  });
+
+  it.each([{}, { SESSION_SECRET: "too-short" }])("rejects a missing or short secret %o", (env) => {
+    expect(() => readSessionSecret(env)).toThrow();
   });
 });
