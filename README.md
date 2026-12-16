@@ -1,36 +1,107 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mailbox Order Manager
 
-## Getting Started
+> **Demo video:** _coming soon (link added at the end of the build)_
 
-First, run the development server:
+An internal tool for a company that sells pre-warmed Google and Microsoft mailboxes. Customers order mailboxes for a domain. A background worker provisions them through a provider abstraction. Admins see every order, its audit log, and can retry failed ones.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Built as a take-home task with Claude Code as the only AI tool. The brief is in [docs/BRIEF.md](docs/BRIEF.md).
+
+## What it does
+
+- **Login with seeded users and two roles.** Customers see only their own orders; admins see all of them.
+- **Idempotent order creation.** A customer orders mailboxes with a domain, a provider (`google` or `microsoft`) and a mailbox count from 1 to 50. Sending the same `Idempotency-Key` twice never creates two orders, even if both requests arrive at the same moment.
+- **State machine:** `PENDING → PROVISIONING → ACTIVE | FAILED`, and an admin can retry `FAILED → PENDING`. Invalid transitions are rejected, and every transition is written to an audit log.
+- **Background worker.** It claims orders with `FOR UPDATE SKIP LOCKED`, a lease and a fencing token, so two workers running at once never process the same order. It provisions each mailbox through mocked Google and Microsoft providers, which take a few seconds per call and fail about 20% of the time.
+- **Screens:**
+  - Customer: order list, create form, and order detail with per-mailbox status and audit log.
+  - Admin: list with status and provider filters, pagination and a retry button.
+- **Validation and errors.** Input is validated with zod, and every error comes back in the same JSON shape.
+
+## Tech stack
+
+Next.js 16 (App Router) · TypeScript (strict) · PostgreSQL 16 in Docker · Prisma 7 · zod · Vitest · Tailwind CSS 4
+
+## Architecture at a glance
+
+```
+src/app            UI + thin route handlers: parse → call service → map errors
+src/services       business logic (order creation, provisioning, auth)
+src/repositories   the only place Prisma is used
+src/domain         pure logic: state machine, errors, outcome rules (no Prisma, no Next.js)
+src/providers      MailboxProvider interface + Google/Microsoft mocks (Strategy pattern)
+src/worker         separate Node process, uses the database as the queue
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The full design is in [docs/PLAN.md](docs/PLAN.md): data model, state machine table, idempotency, worker claim and lease, error shape, routes, test plan, and a dated decisions log. `docs/ARCHITECTURE.md` (design patterns, and the alternatives we rejected) comes at the end of the build.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Getting started
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+**Prerequisites:** Node 24, Docker Desktop (running).
 
-## Learn More
+```bash
+npm install
+cp .env.example .env          # PowerShell: Copy-Item .env.example .env
+npm run db:setup              # starts Postgres on port 5433, applies migrations, seeds data
+npm run dev                   # http://localhost:3000
+```
 
-To learn more about Next.js, take a look at the following resources:
+| Command | What it does |
+|---|---|
+| `npm run db:setup` | Start Postgres, apply migrations, seed. Safe to re-run. |
+| `npm run db:reset` | Drop everything, re-migrate, re-seed |
+| `npm run db:seed` | Re-run the seed (idempotent) |
+| `npm test` | Unit tests |
+| `npm run typecheck` | Generate Next.js route types, then `tsc --noEmit` |
+| `npm run lint` | ESLint |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Postgres uses **host port 5433**, so it doesn't clash with a local Postgres on 5432.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Seeded logins
 
-## Deploy on Vercel
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@example.com` | `admin123` |
+| Customer | `alice@example.com` | `customer123` |
+| Customer | `bob@example.com` | `customer123` |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Alice has one ACTIVE and one FAILED order, so the admin retry can be shown right away. Bob has one ACTIVE order.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Build progress
+
+The build follows the phases in [docs/PLAN.md](docs/PLAN.md#10-phases-and-commits). Each phase ends with small commits.
+
+| Phase | Status |
+|---|---|
+| 0. Setup: scaffold, CLAUDE.md, plan, prompt-logging hook | Done |
+| 1. Database: Docker Postgres, Prisma schema and migration, seed | Done |
+| 2. Domain: state machine, AppError, outcome rules (75 unit tests) | Done |
+| 3. Idempotent order creation + integration test | Next |
+| 4. Provider abstraction + worker | Planned |
+| 5. Auth (signed session cookie) | Planned |
+| 6. Admin screens | Planned |
+| 7. Customer screens | Planned |
+| 8. Docs + demo video | Planned |
+
+Not built yet: the worker command, the app screens and the integration test. This README gets their instructions as each one lands.
+
+## How this was built with Claude Code
+
+- **Plan first.** [docs/PLAN.md](docs/PLAN.md) was written and reviewed before any code. The review changed seven things: cut scope, simplified the worker lease, settled the failure model, and others.
+- **Rules for the AI** live in [CLAUDE.md](CLAUDE.md):
+  - layering rules
+  - no git commands by Claude (every commit is made by hand)
+  - decisions documented in the repo
+  - no unnecessary comments
+- **Decisions log** ([docs/PLAN.md](docs/PLAN.md#12-decisions-log)) records each decision and finding with its reason. Examples:
+  - a Docker health check that reported "ready" too early
+  - Prisma's npm `latest` tag pointing to a release candidate
+  - a plan inconsistency caught in review
+- **Prompt log.** A `UserPromptSubmit` hook ([.claude/hooks/log-prompt.mjs](.claude/hooks/log-prompt.mjs)) logs every prompt with a timestamp, as evidence for `docs/AI_WORKLOG.md`.
+
+## Known limitations (so far)
+
+- **Idempotency keys never expire.**
+- **A fixed 5-minute worker lease.** A crashed worker's order stays `PROVISIONING` for up to 5 minutes before it is marked `FAILED` and can be retried.
+- **The mock providers only deduplicate mailboxes within one worker process.**
+
+The final list is completed in phase 8.

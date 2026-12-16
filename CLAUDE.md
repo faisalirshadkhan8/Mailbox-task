@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Next.js App Router, strict TypeScript, PostgreSQL via docker-compose, Prisma, zod, Vitest, and Tailwind CSS 4.
 
-The project was just scaffolded with `create-next-app`. Next.js, React, TypeScript, Tailwind, ESLint and Vitest are installed. Postgres, Prisma and zod are the intended stack but have not been added yet.
+The project was just scaffolded with `create-next-app`. Next.js, React, TypeScript, Tailwind, ESLint, Vitest, Postgres (Docker) and Prisma are set up. zod is not installed yet; it comes in phase 3.
 
 ## Architecture
 
@@ -27,7 +27,10 @@ All code lives under `src/` (import alias `@/*` → `./src/*`). Dependencies flo
 - No Prisma outside `repositories/`.
 - Never edit a test just to make it pass without asking me.
 - Run `npm run typecheck` and `npm test` before saying a task is done.
-- Small commits, one concern each.
+- Small commits, one concern each. **Claude never runs git commands**, not even read-only ones like `git status`. The user makes every commit. At the end of each step, list the changed files and suggest a commit message.
+- Document every decision agreed in conversation in the repo: `docs/PLAN.md` for design and scope changes, this file for working rules, and later `docs/ARCHITECTURE.md` and the README. Don't edit `docs/AI_WORKLOG.md`; it is the user's own.
+- When something is unclear, ask open questions instead of assuming.
+- No docstrings and no explanatory comments. Names and docs/PLAN.md carry the "why". The only exception is a one-line comment that stops someone from "fixing" something non-obvious back (e.g. the TCP health check, `process.env` in `prisma.config.ts`).
 
 ## Commands
 
@@ -39,10 +42,25 @@ Fill these in as they're created.
 - `npm run lint`: ESLint over the whole project (flat config); pass a path to lint one file, e.g. `npm run lint -- src/app/page.tsx`
 - `npm run typecheck`: `next typegen && tsc --noEmit`. Typegen comes first because route types such as `PageProps` and `LayoutProps` are generated into `.next/types`; without that step `tsc` fails on a fresh clone.
 - `npm test`: Vitest, a single run (`vitest run`). `npm run test:watch` runs it in watch mode.
-  - Single file: `npx vitest run src/domain/order.test.ts`
-  - Single test by name: `npx vitest run -t "rejects shipping a cancelled order"`
-  - Tests are `src/**/*.test.ts(x)`, colocated with the code they test, and run in the `node` environment. Config is in `vitest.config.mts`, which maps the `@/` alias. `passWithNoTests` is on only until the first real test exists.
-- Database (docker-compose, Prisma migrate and generate): _not yet defined_
+  - Single file: `npx vitest run src/domain/orderStateMachine.test.ts`
+  - Single test by name: `npx vitest run -t "treats ACTIVE as terminal"`
+  - Tests are `src/**/*.test.ts(x)`, colocated with the code they test, and run in the `node` environment. Config is in `vitest.config.mts`, which maps the `@/` alias.
+  - Expected values in tests are written out by hand (e.g. the 5 valid transitions in `orderStateMachine.test.ts`), never derived from the code under test.
+- Database: Postgres 16 in Docker on **host port 5433**. Databases `mailbox` (dev) and `mailbox_test` (integration tests, created by `docker/postgres-init/`). Copy `.env.example` to `.env` first.
+  - `npm run db:setup`: start Postgres, apply migrations and seed. This is the clean-clone path.
+  - `npm run db:up`: `docker compose up -d --wait` (the health check is over TCP, so `--wait` really waits for first-run init).
+  - `npm run db:migrate`: `prisma migrate deploy`. `npm run db:migrate:dev` creates new migrations.
+  - `npm run db:seed`: re-runnable. Logins: `admin@example.com` / `admin123`, `alice@example.com` and `bob@example.com` / `customer123`.
+  - `npm run db:reset`: drop everything, re-migrate, re-seed.
+
+## Prisma 7 specifics
+
+- Pinned to **7.10.1** (`--save-exact`). npm's `latest` tag is an 8.0 release candidate, so never run an unpinned install.
+- `prisma.config.ts` holds the schema path, migrations path, seed command and datasource URL. Prisma 7 doesn't read `.env` by itself; the config imports `dotenv/config`.
+- The client is generated into `src/generated/prisma/` (gitignored, created on `npm install` via `postinstall`). Import from `@/generated/prisma/client` and `@/generated/prisma/enums`.
+- Prisma 7 needs a driver adapter: `new PrismaClient({ adapter: new PrismaPg({ connectionString }) })`.
+- Prisma has no CHECK syntax. The `mailboxCount BETWEEN 1 AND 50` CHECK is hand-written in the init migration. For any future constraint like it, use `migrate dev --create-only`, edit the SQL, then apply.
+- `prisma/seed.ts` uses Prisma directly. That's allowed because it's tooling. The "no Prisma outside `repositories/`" rule covers app code under `src/`.
 
 ## Next.js version caveats
 
