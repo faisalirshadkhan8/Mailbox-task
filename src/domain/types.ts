@@ -1,4 +1,4 @@
-﻿export const ORDER_STATUSES = ["PENDING", "PROVISIONING", "ACTIVE", "FAILED"] as const;
+export const ORDER_STATUSES = ["PENDING", "PROVISIONING", "ACTIVE", "FAILED"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const MAILBOX_STATUSES = ["PENDING", "ACTIVE", "FAILED"] as const;
@@ -29,4 +29,13 @@ export interface Order {
   lastError: string | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface Mailbox {
+  id: string;
+  orderId: string;
+  address: string;
+  status: MailboxStatus;
+  providerRef: string | null;
+  error: string | null;
 }
