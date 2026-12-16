@@ -82,14 +82,19 @@ The build follows the phases in [docs/PLAN.md](docs/PLAN.md#10-phases-and-commit
 | 4. Provider abstraction + worker: SKIP LOCKED claim, lease, fencing token, reaper | Done |
 | 5. Auth: login/logout, signed session cookie, proxy redirect, role guards | Done |
 | 6. Admin screens: order list with filters and pagination, order detail with mailboxes and audit log, retry | Done |
-| 7. Customer screens | Next |
-| 8. Docs + demo video | Planned |
-
-Not built yet: the customer screens (my orders, create form). This README gets their instructions as each one lands.
+| 7. Customer screens: my orders, create form with a per-submit idempotency key | Done |
+| 8. Docs + demo video | Next |
 
 ### Sign in
 
 Open http://localhost:3000. You are sent to `/login`; sign in with one of the seeded logins above.
+
+### Customer screens
+
+Sign in as `alice@example.com` / `customer123`. You land on **My orders** (`/orders`), with the same filters and paging as the admin list, limited to your own orders.
+
+- **New order** (`/orders/new`): enter a domain, choose Google Workspace or Microsoft 365, and a number of mailboxes (1–50). Submitting takes you to the order page; start the worker (`npm run worker`) and press **Refresh** to watch it move to `ACTIVE` or `FAILED`.
+- **Double submits are safe.** The form sends an `Idempotency-Key` header. Clicking several times, or resubmitting after a network error or a validation error, reuses the same key, so the server returns the same order instead of creating another. After a successful submit the form switches to a new key, so going Back and ordering again creates a new order.
 
 ### Admin screens
 
